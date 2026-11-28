@@ -9,11 +9,15 @@ export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
 
-  useEffect(() => {
-    const stored = localStorage.getItem('user');
-    if (stored) {
-      setUser(JSON.parse(stored));
-    }
+    useEffect(() => {
+    const readUser = () => {
+      const stored = localStorage.getItem('user');
+      setUser(stored ? JSON.parse(stored) : null);
+    };
+
+    readUser();
+    window.addEventListener('authchange', readUser);
+    return () => window.removeEventListener('authchange', readUser);
   }, []);
 
   const handleLogout = () => {
@@ -22,6 +26,7 @@ export default function Navbar() {
     // Borra la copia usada para las llamadas al backend
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    window.dispatchEvent(new Event('authchange'));
     setUser(null);
     router.push('/login');
     router.refresh();
