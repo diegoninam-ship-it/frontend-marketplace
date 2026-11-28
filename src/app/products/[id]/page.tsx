@@ -23,7 +23,7 @@ async function getProduct(id: string): Promise<Product | null> {
 export default async function ProductDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
   const product = await getProduct(id);
@@ -42,6 +42,21 @@ export default async function ProductDetailPage({
       </Link>
 
       <div className="bg-white border border-gray-200 rounded-lg p-8">
+        {product.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={product.imageUrl}
+            alt={product.nombre}
+            className="w-full max-h-96 object-contain rounded-md mb-6 bg-gray-50"
+          />
+        )}
+
+        {product.Category && (
+          <span className="inline-block text-xs text-gray-500 bg-gray-100 rounded-full px-3 py-1 mb-3">
+            {product.Category.nombre}
+          </span>
+        )}
+
         <h1 className="text-4xl font-bold text-gray-900 mb-4">
           {product.nombre}
         </h1>

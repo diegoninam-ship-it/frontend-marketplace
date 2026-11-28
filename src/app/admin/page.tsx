@@ -1,22 +1,34 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Product, ApiResponse } from '@/types/product';
+import { Product, Category, ApiResponse } from '@/types/product';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+function getAuthHeaders() {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 export default function AdminPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
     nombre: '',
     precio: '',
     descripcion: '',
+    imageUrl: '',
+    categoryId: '',
   });
   const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchProducts();
+    fetchCategories();
   }, []);
 
   const fetchProducts = async () => {
@@ -31,6 +43,16 @@ export default function AdminPage() {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${API_URL}/categories`);
+      const data: ApiResponse<Category[]> = await res.json();
+      if (data.success) setCategories(data.data);
+    } catch (error) {
+      console.error('Error:', error);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const url = editingId
@@ -41,18 +63,23 @@ export default function AdminPage() {
     try {
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           nombre: formData.nombre,
           precio: parseFloat(formData.precio),
           descripcion: formData.descripcion || undefined,
+          imageUrl: formData.imageUrl || undefined,
+          categoryId: formData.categoryId ? parseInt(formData.categoryId) : undefined,
         }),
       });
 
       if (res.ok) {
-        setFormData({ nombre: '', precio: '', descripcion: '' });
+        setFormData({ nombre: '', precio: '', descripcion: '', imageUrl: '', categoryId: '' });
         setEditingId(null);
         fetchProducts();
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.message || 'No se pudo guardar el producto');
       }
     } catch (error) {
       console.error('Error:', error);
@@ -64,6 +91,8 @@ export default function AdminPage() {
       nombre: product.nombre,
       precio: product.precio.toString(),
       descripcion: product.descripcion || '',
+      imageUrl: product.imageUrl || '',
+      categoryId: product.categoryId ? product.categoryId.toString() : '',
     });
     setEditingId(product.id);
   };
@@ -74,6 +103,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`${API_URL}/products/${id}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(),
       });
       if (res.ok) fetchProducts();
     } catch (error) {
@@ -82,7 +112,7 @@ export default function AdminPage() {
   };
 
   const handleCancel = () => {
-    setFormData({ nombre: '', precio: '', descripcion: '' });
+    setFormData({ nombre: '', precio: '', descripcion: '', imageUrl: '', categoryId: '' });
     setEditingId(null);
   };
 
@@ -140,6 +170,41 @@ export default function AdminPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Categoría
+                </label>
+                <select
+                  value={formData.categoryId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, categoryId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-900 text-gray-900"
+                >
+                  <option value="">Sin categoría</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  URL de imagen
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://..."
+                  value={formData.imageUrl}
+                  onChange={(e) =>
+                    setFormData({ ...formData, imageUrl: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-900 text-gray-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Descripción
                 </label>
                 <textarea
@@ -179,7 +244,13 @@ export default function AdminPage() {
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    Imagen
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                     Nombre
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    Categoría
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                     Precio
@@ -192,8 +263,23 @@ export default function AdminPage() {
               <tbody className="divide-y divide-gray-200">
                 {products.map((product) => (
                   <tr key={product.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4">
+                      {product.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={product.imageUrl}
+                          alt={product.nombre}
+                          className="w-12 h-12 object-cover rounded-md"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 bg-gray-100 rounded-md" />
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {product.nombre}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-500">
+                      {product.Category?.nombre || '—'}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       S/ {product.precio}
